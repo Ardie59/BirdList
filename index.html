@@ -121,7 +121,7 @@ function lifeFromRows(rows){const h=rows[0]||[];let i=col(h,'english ioc','engli
 function render(){const L=cur();if(!L){setup();return}S.cur=L.id;listView(L)}
 function setup(){
   $('#hd').innerHTML='<div class="row"><h1>Bird List</h1><button id="mgr">Lists</button></div>';$('#mgr').onclick=manage;
-  $('#mn').innerHTML=`<div class="card"><p><b>Get started</b></p><p class="mute">1. Import your Birdlasser life list (.xlsx or .csv).</p><p class="mute">2. Add a location: give it a name and pick its SABAP2 pentad species list (.csv).</p><div class="btns"><button class="pri" id="go">Set up lists</button></div></div>`;$('#go').onclick=manage}
+  $('#mn').innerHTML=`<div class="card"><p><b>Get started</b></p><p class="mute"><b>On the PC:</b> open this app, tap Lists, import your Birdlasser life list and add each location with its SABAP2 pentad list. Then tap <b>Save lists file for phone</b> and send that file to your phone (WhatsApp, email or Google Drive).</p><p class="mute"><b>On the phone:</b> save the file, tap Lists, then <b>Open lists file from PC</b>.</p><div class="btns"><button class="pri" id="go">Lists</button></div></div>`;$('#go').onclick=manage}
 function listView(L){
   const m=L.month??new Date().getMonth();
   const birds=L.birds.filter(b=>S.allMonths||b.rates[m]==null||b.rates[m]>0);
@@ -172,8 +172,10 @@ function manage(){
   <div class="btns"><label class="file">Choose area list<input type="file" id="af" accept=".csv,.xlsx,.txt"></label></div></div>
   ${S.locs.map(l=>`<div class="card" data-id="${esc(l.id)}"><p><b>${esc(l.name)}</b></p><p class="mute">${l.birds.length} species · ${Object.keys(l.ticks).length} ticked · from ${esc(l.file)}</p>
   <div class="btns"><button data-a="open">Open</button><button data-a="csv">Export ticks</button><button data-a="ren">Rename</button><button data-a="clr">Clear ticks</button><button data-a="del" class="bad">Delete</button></div></div>`).join('')}
-  <div class="card"><p><b>Backup</b></p><p class="mute">Everything is stored on this phone only. Save a backup now and then, or to move to a new phone.</p>
-  <div class="btns"><button id="bk">Save backup</button><label class="file" style="background:var(--panel);color:var(--ink);border:1px solid var(--line)">Restore backup<input type="file" id="rs" accept=".json"></label></div></div>`;
+  <div class="card"><p><b>PC to phone</b></p><p class="mute">Import the spreadsheets on the PC, then save a lists file and send it to the phone. Opening it on the phone adds new locations and updates existing ones by name. Ticks already on the phone are kept.</p>
+  <div class="btns"><button id="px" class="pri">Save lists file for phone</button><label class="file" style="background:var(--panel);color:var(--ink);border:1px solid var(--line)">Open lists file from PC<input type="file" id="pi"></label></div></div>
+  <div class="card"><p><b>Backup</b></p><p class="mute">Ticks are stored on this device only. Save a backup now and then, or to move to a new phone. Restoring a backup replaces everything here.</p>
+  <div class="btns"><button id="bk">Save backup</button><label class="file" style="background:var(--panel);color:var(--ink);border:1px solid var(--line)">Restore backup<input type="file" id="rs"></label></div></div>`;
   if(!d.open)d.showModal();
   $('#cl').onclick=()=>{d.close();render()};
   $('#lf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const names=lifeFromRows(await readTable(f));if(!names.length)throw Error('No names found');S.life={names,file:f.name,at:Date.now()};lifeIdx=null;save();toast(names.length+' life list species imported');manage()}catch(err){toast('Could not read that file: '+err.message)}};
@@ -184,9 +186,20 @@ function manage(){
     if(a==='ren')ask('Rename location',L.name,v=>{if(v){L.name=v;save()}manage()});
     if(a==='clr')confirmBox(`Clear all ${Object.keys(L.ticks).length} ticks at ${L.name}?`,()=>{L.ticks={};save();manage()});
     if(a==='del')confirmBox(`Delete ${L.name} and its ticks?`,()=>{S.locs=S.locs.filter(x=>x!==L);if(S.cur===id)S.cur=S.locs[0]?.id||null;save();manage()})});
+  $('#px').onclick=()=>{if(!S.life&&!S.locs.length){toast('Import a life list or add a location first');return}offer('bird-lists-'+today()+'.json',JSON.stringify({v:1,kind:'lists',at:Date.now(),life:S.life,ovr:S.ovr,locs:S.locs.map(({id,name,file,at,birds})=>({id,name,file,at,birds}))}),'application/json')};
+  $('#pi').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(p.v!==1||!Array.isArray(p.locs))throw Error('not a Bird List lists file');toast(mergeLists(p));manage()}catch(err){toast('Could not open: '+err.message)}};
   $('#bk').onclick=()=>offer('bird-list-backup-'+today()+'.json',JSON.stringify(S),'application/json');
-  $('#rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const s=JSON.parse(await f.text());if(s.v!==1)throw Error('not a Bird List backup');confirmBox('Replace everything on this phone with this backup?',()=>{S=s;lifeIdx=null;save();toast('Backup restored');manage()})}catch(err){toast('Could not restore: '+err.message)}};
+  $('#rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const s=JSON.parse(await f.text());if(s.v!==1)throw Error('not a Bird List backup');if(s.kind==='lists'){toast(mergeLists(s));manage();return}confirmBox('Replace everything on this phone with this backup?',()=>{S=s;lifeIdx=null;save();toast('Backup restored');manage()})}catch(err){toast('Could not restore: '+err.message)}};
 }
+function mergeLists(p){
+  let add=0,upd=0;
+  if(p.life&&(!S.life||p.life.at>=S.life.at)){S.life=p.life;lifeIdx=null}
+  Object.assign(S.ovr,p.ovr||{});
+  for(const l of p.locs){const ex=S.locs.find(x=>x.name.trim().toLowerCase()===l.name.trim().toLowerCase());
+    if(ex){ex.birds=l.birds;ex.file=l.file;ex.at=l.at;upd++}
+    else{S.locs.push({id:'L'+Date.now()+'_'+add,name:l.name,file:l.file,at:l.at,month:new Date().getMonth(),birds:l.birds,ticks:Object.assign({},l.ticks||{})});add++}}
+  if(!S.cur&&S.locs[0])S.cur=S.locs[0].id;save();
+  return `${add} location${add==1?'':'s'} added, ${upd} updated${p.life?', life list '+p.life.names.length+' species':''}`}
 function confirmBox(msg,yes){const d=$('#dlg');const back=d.innerHTML;d.innerHTML=`<p>${esc(msg)}</p><div class="btns"><button class="bad" id="y">Yes</button><button id="n">Cancel</button></div>`;$('#y').onclick=yes;$('#n').onclick=()=>manage()}
 function ask(t,v,done){const d=$('#dlg');d.innerHTML=`<p><b>${esc(t)}</b></p><input type="text" id="av" value="${esc(v)}"><div class="btns"><button class="pri" id="ok">Save</button><button id="n">Cancel</button></div>`;$('#ok').onclick=()=>done($('#av').value.trim());$('#n').onclick=()=>manage();$('#av').focus()}
 function today(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
