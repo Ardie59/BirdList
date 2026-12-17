@@ -121,7 +121,7 @@ function lifeFromRows(rows){const h=rows[0]||[];let i=col(h,'english ioc','engli
 function render(){const L=cur();if(!L){setup();return}S.cur=L.id;listView(L)}
 function setup(){
   $('#hd').innerHTML='<div class="row"><h1>Bird List</h1><button id="mgr">Lists</button></div>';$('#mgr').onclick=manage;
-  $('#mn').innerHTML=`<div class="card"><p><b>Get started</b></p><p class="mute"><b>On the PC:</b> open this app, tap Lists, import your Birdlasser life list and add each location with its SABAP2 pentad list. Then tap <b>Save lists file for phone</b> and send that file to your phone (WhatsApp, email or Google Drive).</p><p class="mute"><b>On the phone:</b> save the file, tap Lists, then <b>Open lists file from PC</b>.</p><div class="btns"><button class="pri" id="go">Lists</button></div></div>`;$('#go').onclick=manage}
+  $('#mn').innerHTML=`<div class="card"><p><b>Get started</b></p><p class="mute"><b>On the PC:</b> open this app, tap Lists, import your Birdlasser life list and add each location with its SABAP2 pentad list (.xlsx). Then tap <b>Save lists file for phone</b> and send that file to your phone (WhatsApp, email or Google Drive).</p><p class="mute"><b>On the phone:</b> save the file, tap Lists, then <b>Open lists file from PC</b>.</p><div class="btns"><button class="pri" id="go">Lists</button></div></div>`;$('#go').onclick=manage}
 function listView(L){
   const m=L.month??new Date().getMonth();
   const birds=L.birds.filter(b=>S.allMonths||b.rates[m]==null||b.rates[m]>0);
@@ -167,10 +167,10 @@ function manage(){
   d.innerHTML=`<div class="row"><h2 style="margin:0;flex:1">Lists</h2><button id="cl">Done</button></div>
   <div class="card"><p><b>Life list</b></p><p class="mute">${S.life?`${S.life.names.length} species from ${esc(S.life.file)}, imported ${new Date(S.life.at).toLocaleDateString()}.`:'None yet. Import the Birdlasser life list export (.xlsx or .csv).'}</p>
   <div class="btns"><label class="file">${S.life?'Replace life list':'Import life list'}<input type="file" id="lf" accept=".xlsx,.csv,.txt"></label></div></div>
-  <div class="card"><p><b>Add a location</b></p><p class="mute">Name it, then pick the SABAP2 pentad species list (.csv) for that area.</p>
+  <div class="card"><p><b>Add a location</b></p><p class="mute">Name it, then pick the SABAP2 pentad species list (.xlsx or .csv) for that area.</p>
   <div class="row" style="margin-top:8px"><input type="text" id="ln" placeholder="Location name, e.g. Kgaswane" aria-label="Location name"></div>
-  <div class="btns"><label class="file">Choose area list<input type="file" id="af" accept=".csv,.xlsx,.txt"></label></div></div>
-  ${S.locs.map(l=>`<div class="card" data-id="${esc(l.id)}"><p><b>${esc(l.name)}</b></p><p class="mute">${l.birds.length} species · ${Object.keys(l.ticks).length} ticked · from ${esc(l.file)}</p>
+  <div class="btns"><label class="file">Choose area list<input type="file" id="af" accept=".xlsx,.csv,.txt"></label></div></div>
+  ${S.locs.map(l=>`<div class="card" data-id="${esc(l.id)}"><p><b>${esc(l.name)}</b></p><p class="mute">${l.birds.length} species from ${esc(l.file)}, imported ${new Date(l.at).toLocaleDateString()} · ${Object.keys(l.ticks).length} ticked</p>
   <div class="btns"><button data-a="open">Open</button><button data-a="csv">Export ticks</button><button data-a="ren">Rename</button><button data-a="clr">Clear ticks</button><button data-a="del" class="bad">Delete</button></div></div>`).join('')}
   <div class="card"><p><b>PC to phone</b></p><p class="mute">Import the spreadsheets on the PC, then save a lists file and send it to the phone. Opening it on the phone adds new locations and updates existing ones by name. Ticks already on the phone are kept.</p>
   <div class="btns"><button id="px" class="pri">Save lists file for phone</button><label class="file" style="background:var(--panel);color:var(--ink);border:1px solid var(--line)">Open lists file from PC<input type="file" id="pi"></label></div></div>
@@ -179,7 +179,7 @@ function manage(){
   if(!d.open)d.showModal();
   $('#cl').onclick=()=>{d.close();render()};
   $('#lf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const names=lifeFromRows(await readTable(f));if(!names.length)throw Error('No names found');S.life={names,file:f.name,at:Date.now()};lifeIdx=null;save();toast(names.length+' life list species imported');manage()}catch(err){toast('Could not read that file: '+err.message)}};
-  $('#af').onchange=async e=>{const f=e.target.files[0];if(!f)return;const nm=$('#ln').value.trim()||f.name.replace(/\.[^.]+$/,'');try{const birds=areaFromRows(await readTable(f));if(!birds.length)throw Error('No birds found');const id='L'+Date.now();S.locs.push({id,name:nm,file:f.name,at:Date.now(),month:new Date().getMonth(),birds,ticks:{}});S.cur=id;save();toast(`${nm}: ${birds.length} species added`);d.close();render()}catch(err){toast('Could not read that file: '+err.message)}};
+  $('#af').onchange=async e=>{const f=e.target.files[0];if(!f)return;const nm=$('#ln').value.trim()||f.name.replace(/\.[^.]+$/,'');try{const birds=areaFromRows(await readTable(f));if(!birds.length)throw Error('No birds found');const id='L'+Date.now();S.locs.push({id,name:nm,file:f.name,at:Date.now(),month:new Date().getMonth(),birds,ticks:{}});S.cur=id;save();toast(`${nm}: ${birds.length} species imported`);manage()}catch(err){toast('Could not read that file: '+err.message)}};
   d.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-id]').dataset.id,L=S.locs.find(l=>l.id===id),a=b.dataset.a;
     if(a==='open'){S.cur=id;save();d.close();render()}
     if(a==='csv')exportCSV(L);
