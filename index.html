@@ -80,7 +80,7 @@ const ALIAS={'rock martin':'large rock martin','red fronted tinkerbird':'souther
 let S=load(), mem=false;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return{v:1,life:null,ovr:{},locs:[],cur:null,filter:'all',sort:'rate',allMonths:false}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return{v:1,life:null,ovr:{},locs:[],cur:null,filter:'all',allMonths:false}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!mem){mem=true;toast('This browser is not saving data. Ticks will be lost when you close it.')}}}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;const g=document.getElementById('dlg');(g&&g.open?g:document.body).append(d);setTimeout(()=>d.remove(),6000)}
 function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\[.*?\]|\(.*?\)/g,' ').replace(/colou?red/g,'colored').replace(/\bgray\b/g,'grey').replace(/[-‐–]/g,' ').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim()}
@@ -160,13 +160,12 @@ function listView(L){
   $('#hd').innerHTML=`<div class="row"><select id="loc" aria-label="Location">${S.locs.map(l=>`<option value="${esc(l.id)}"${l.id===L.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select><button id="mgr">Lists</button></div>
   <div class="months" id="ms">${MONTHS.map((x,i)=>`<button aria-pressed="${!S.allMonths&&i===m}" data-m="${i}">${x}</button>`).join('')}<button aria-pressed="${!!S.allMonths}" data-m="all">All</button></div>
   <div class="stats"><span><b>${stats.n}</b> species</span><span class="g"><b>${stats.t}</b> ticked</span><span class="y"><b>${stats.l}</b> possible lifers</span><span class="y"><b>${stats.nl}</b> new lifers seen</span></div>
-  <div class="filters" id="fl">${[['all','All'],['lifers','Lifers'],['todo','Not ticked'],['ticked','Ticked']].map(([k,t])=>`<button data-f="${k}" aria-pressed="${S.filter===k}">${t}</button>`).join('')}
-  <button data-s aria-label="Sort">Sort: ${S.sort==='rate'?'Most likely':S.sort==='az'?'A–Z':'List order'}</button></div>
+  <div class="filters" id="fl">${[['all','All'],['lifers','Lifers'],['todo','Not ticked'],['ticked','Ticked']].map(([k,t])=>`<button data-f="${k}" aria-pressed="${S.filter===k}">${t}</button>`).join('')}</div>
   <div class="row" style="padding-top:8px"><input type="search" id="q" placeholder="Search birds" value="${esc(S.q||'')}" aria-label="Search birds"></div>`;
   $('#mgr').onclick=manage;
   $('#loc').onchange=e=>{S.cur=e.target.value;save();render()};
   $('#ms').onclick=e=>{const v=e.target.dataset.m;if(v==null)return;if(v==='all')S.allMonths=!S.allMonths;else{S.allMonths=false;L.month=+v}save();render()};
-  $('#fl').onclick=e=>{const b=e.target;if(b.dataset.f){S.filter=b.dataset.f}else if('s' in b.dataset){S.sort={rate:'az',az:'list',list:'rate'}[S.sort]}else return;save();render()};
+  $('#fl').onclick=e=>{const b=e.target;if(b.dataset.f){S.filter=b.dataset.f}else return;save();render()};
   $('#q').oninput=e=>{S.q=e.target.value;drawList(L,birds,m)};
   drawList(L,birds,m);
   const act=[...$('#ms').children].find(b=>b.getAttribute('aria-pressed')==='true');act?.scrollIntoView({inline:'center',block:'nearest'});
@@ -174,8 +173,7 @@ function listView(L){
 function drawList(L,birds,m){
   const q=norm(S.q);let list=birds.filter(b=>{const lf=!onLife(b),t=!!L.ticks[b.id];if(S.filter==='lifers'&&!lf)return false;if(S.filter==='todo'&&t)return false;if(S.filter==='ticked'&&!t)return false;return!q||b.key.includes(q)||norm(b.sci).includes(q)});
   const r=b=>S.allMonths?(b.rr??Math.max(...b.rates.map(x=>x||0))):(b.rates[m]??0);
-  if(S.sort==='rate')list=[...list].sort((a,b)=>r(b)-r(a)||a.name.localeCompare(b.name));
-  if(S.sort==='az')list=[...list].sort((a,b)=>a.name.localeCompare(b.name));
+  list=[...list].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
   $('#mn').innerHTML=list.length?`<ul id="ul">${list.map(b=>{const lf=!onLife(b),t=L.ticks[b.id];const v=r(b);return`<li class="b${lf?' lifer':''}" data-id="${esc(b.id)}"><input type="checkbox" aria-label="Seen ${esc(b.name)}"${t?' checked':''}><button class="nm"><span>${esc(b.name)}${lf&&t?'<i class="new" style="display:inline">NEW</i>':''}</span><i>${esc(b.sci)}</i></button><div class="rate">${v.toFixed(v>=10?0:1)}%<div><div style="width:${Math.min(100,v)}%"></div></div></div></li>`}).join('')}</ul><p class="mute" style="padding-top:12px">% is the SABAP2 reporting rate${S.allMonths?' for the whole year':' for '+MONTHS[m]}. Yellow names are not on your life list.</p>`:`<p class="empty">No birds match.</p>`;
   const ul=$('#ul');if(!ul)return;
   ul.onchange=e=>{const li=e.target.closest('li');const id=li.dataset.id;if(e.target.checked)L.ticks[id]=new Date().toISOString();else delete L.ticks[id];save();const keep=window.scrollY;render();window.scrollTo(0,keep)};
