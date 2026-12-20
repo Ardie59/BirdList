@@ -20,6 +20,7 @@ button.bad{color:var(--warn)}
 button:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--life);outline-offset:2px}
 select,input[type=text],input[type=search]{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;font-size:16px;width:100%}
 header{background:var(--bg);padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+header.stick{position:sticky;z-index:5}
 .row{display:flex;gap:8px;align-items:center}
 h1{font-size:20px;margin:0;line-height:1.1;flex:1}
 h2{font-size:18px;margin:22px 0 8px}
@@ -148,9 +149,14 @@ async function downloadPentads(ps,progress){const parts=[];for(const p of ps){pr
 function lifeFromRows(rows){rows=rows.slice(headerAt(rows,h=>h.some(x=>x.includes('english')||x.includes('common')||x==='species')));const h=(rows[0]||[]).map(x=>String(x));let i=col(h,'english ioc','english','common name','common','species','name');let start=1;if(i<0){i=0;start=0}const set=new Set;for(const r of rows.slice(start)){const n=String(r[i]||'').trim();if(n)set.add(n)}return[...set]}
 
 // ---------- views ----------
+// Keep the search box on screen while scrolling: the header sticks with only its search row showing.
+const stickTop=()=>{const h=$('#hd'),r=$('#sr');return r?Math.max(0,r.offsetTop-h.offsetTop-2):0};
+function stick(){const h=$('#hd');h.classList.add('stick');h.style.top=-stickTop()+'px'}
+function unstick(){const h=$('#hd');h.classList.remove('stick');h.style.top=''}
+addEventListener('resize',()=>{if($('#hd').classList.contains('stick'))stick()});
 function render(){const L=cur();if(!L){setup();return}S.cur=L.id;listView(L)}
 function setup(){
-  $('#hd').innerHTML='<div class="row"><h1>Bird List</h1><button id="mgr">Lists</button></div>';$('#mgr').onclick=manage;
+  unstick();$('#hd').innerHTML='<div class="row"><h1>Bird List</h1><button id="mgr">Lists</button></div>';$('#mgr').onclick=manage;
   $('#mn').innerHTML=`<div class="card"><p><b>Get started</b></p><p class="mute"><b>On the PC:</b> open this app, tap Lists, import your Birdlasser life list and add each location by typing its SABAP2 pentad numbers (or picking downloaded pentad lists). Several pentads are combined into one list. Then tap <b>Save lists file for phone</b> and send that file to your phone (WhatsApp, email or Google Drive).</p><p class="mute"><b>On the phone:</b> save the file, tap Lists, then <b>Open lists file from PC</b>.</p><div class="btns"><button class="pri" id="go">Lists</button></div></div>`;$('#go').onclick=manage}
 function listView(L){
   const m=L.month??new Date().getMonth();
@@ -161,12 +167,13 @@ function listView(L){
   <div class="months" id="ms">${MONTHS.map((x,i)=>`<button aria-pressed="${!S.allMonths&&i===m}" data-m="${i}">${x}</button>`).join('')}<button aria-pressed="${!!S.allMonths}" data-m="all">All</button></div>
   <div class="stats"><span><b>${stats.n}</b> species</span><span class="g"><b>${stats.t}</b> ticked</span><span class="y"><b>${stats.l}</b> possible lifers</span><span class="y"><b>${stats.nl}</b> new lifers seen</span></div>
   <div class="filters" id="fl">${[['all','All'],['lifers','Lifers'],['todo','Not ticked'],['ticked','Ticked']].map(([k,t])=>`<button data-f="${k}" aria-pressed="${S.filter===k}">${t}</button>`).join('')}</div>
-  <div class="row" style="padding-top:8px"><input type="search" id="q" placeholder="Search birds" value="${esc(S.q||'')}" aria-label="Search birds"></div>`;
+  <div class="row" id="sr" style="padding-top:8px"><input type="search" id="q" placeholder="Search birds" value="${esc(S.q||'')}" aria-label="Search birds"></div>`;
   $('#mgr').onclick=manage;
   $('#loc').onchange=e=>{S.cur=e.target.value;save();render()};
   $('#ms').onclick=e=>{const v=e.target.dataset.m;if(v==null)return;if(v==='all')S.allMonths=!S.allMonths;else{S.allMonths=false;L.month=+v}save();render()};
   $('#fl').onclick=e=>{const b=e.target;if(b.dataset.f){S.filter=b.dataset.f}else return;save();render()};
-  $('#q').oninput=e=>{S.q=e.target.value;drawList(L,birds,m)};
+  $('#q').oninput=e=>{S.q=e.target.value;drawList(L,birds,m);window.scrollTo(0,Math.min(window.scrollY,stickTop()))};
+  stick();
   drawList(L,birds,m);
   const act=[...$('#ms').children].find(b=>b.getAttribute('aria-pressed')==='true');act?.scrollIntoView({inline:'center',block:'nearest'});
 }
